@@ -642,7 +642,7 @@ document.addEventListener('DOMContentLoaded', () => {
             circle.setAttribute("cx", pt.x.toFixed(1));
             circle.setAttribute("cy", pt.y.toFixed(1));
             circle.setAttribute("class", "radar-point");
-            
+
             const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
             title.textContent = `${pt.cat}: ${pt.pts} pts`;
             circle.appendChild(title);
@@ -924,10 +924,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function setupSwimmerAutocomplete(inputEl, dropdownEl, onSelect) {
         let debounceTimer = null;
+        let currentAbortCtrl = null;
         let selectedIndex = -1;
         let currentResults = [];
 
         const closeDropdown = () => {
+            clearTimeout(debounceTimer);
+            if (currentAbortCtrl) {
+                currentAbortCtrl.abort();
+                currentAbortCtrl = null;
+            }
             dropdownEl.classList.add('hidden');
             dropdownEl.innerHTML = '';
             selectedIndex = -1;
@@ -1015,6 +1021,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
         inputEl.addEventListener('input', () => {
             clearTimeout(debounceTimer);
+            if (currentAbortCtrl) {
+                currentAbortCtrl.abort();
+                currentAbortCtrl = null;
+            }
             const val = inputEl.value.trim();
 
             if (!val || /^\d+$/.test(val) || val.length < 2) {
@@ -1022,29 +1032,46 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            dropdownEl.innerHTML = `
-                <div class="dropdown-message-item">
-                    <div class="spinner" style="width: 14px; height: 14px; border-width: 2px;"></div>
-                    <span>Searching swimmers...</span>
-                </div>
-            `;
-            dropdownEl.classList.remove('hidden');
-
+            // Clean 450ms debounce delay so rapid typing does not flood TempusOpen
             debounceTimer = setTimeout(async () => {
                 const currentVal = inputEl.value.trim();
                 if (currentVal !== val || /^\d+$/.test(currentVal) || currentVal.length < 2) {
                     return;
                 }
+
+                // Show spinner only once debounce finishes and actual request begins
+                dropdownEl.innerHTML = `
+                    <div class="dropdown-message-item">
+                        <div class="spinner" style="width: 14px; height: 14px; border-width: 2px;"></div>
+                        <span>Searching swimmers...</span>
+                    </div>
+                `;
+                dropdownEl.classList.remove('hidden');
+
+                const abortCtrl = new AbortController();
+                currentAbortCtrl = abortCtrl;
+
                 try {
-                    const res = await fetch(`/api/search?q=${encodeURIComponent(currentVal)}`);
+                    const res = await fetch(`/api/search?q=${encodeURIComponent(currentVal)}`, {
+                        signal: abortCtrl.signal
+                    });
                     const data = await res.json();
                     if (inputEl.value.trim() === currentVal) {
                         renderResults(data, currentVal);
                     }
                 } catch (err) {
-                    dropdownEl.innerHTML = `<div class="dropdown-message-item">Could not search. Please try again.</div>`;
+                    if (err.name === 'AbortError') {
+                        return;
+                    }
+                    if (inputEl.value.trim() === currentVal) {
+                        dropdownEl.innerHTML = `<div class="dropdown-message-item">Could not search. Please try again.</div>`;
+                    }
+                } finally {
+                    if (currentAbortCtrl === abortCtrl) {
+                        currentAbortCtrl = null;
+                    }
                 }
-            }, 280);
+            }, 300);
         });
 
         inputEl.addEventListener('keydown', (e) => {
