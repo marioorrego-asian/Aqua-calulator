@@ -1,14 +1,19 @@
 import sys
+import time
 import requests
 import html
 import json
 import re
 import threading
 import unicodedata
+from datetime import datetime
 from urllib.parse import unquote
 from concurrent.futures import ThreadPoolExecutor
 
-DEFAULT_YEAR = 2026
+def get_current_year():
+    return datetime.now().year
+
+DEFAULT_YEAR = get_current_year()
 
 CATEGORIES = {
     "Freestyle": "Freestyle",
@@ -29,8 +34,8 @@ SHORT_NAMES = {
 def format_event_name(distance, stroke):
     return f"{distance} {SHORT_NAMES[stroke]}"
 
-def fetch_swimmer_data(swimmer_id, year=DEFAULT_YEAR):
-    target_year = int(year) if year else DEFAULT_YEAR
+def fetch_swimmer_data(swimmer_id, year=None):
+    target_year = int(year) if year else get_current_year()
     url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
@@ -53,8 +58,8 @@ def fetch_swimmer_data(swimmer_id, year=DEFAULT_YEAR):
     except json.JSONDecodeError:
         return {"error": "Failed to decode JSON data."}
 
-    props = data.get('props', {})
-    swimmer_info = props.get('swimmer', {})
+    props = data.get('props') or {}
+    swimmer_info = props.get('swimmer') or {}
     swimmer_name = swimmer_info.get('name', 'Unknown')
     actual_id = swimmer_info.get('id', swimmer_id)
     club_name = swimmer_info.get('club_name', '')
@@ -65,11 +70,9 @@ def fetch_swimmer_data(swimmer_id, year=DEFAULT_YEAR):
     except ValueError:
         age = None
 
-
-    results_short = props.get('results_short', {}).get('data', [])
-    results_long = props.get('results_long', {}).get('data', [])
-    
-    all_swims = results_short + results_long
+    short_data = (props.get('results_short') or {}).get('data') or []
+    long_data = (props.get('results_long') or {}).get('data') or []
+    all_swims = short_data + long_data
 
     cat_events = {cat: {} for cat in CATEGORIES.values()}
     event_regex = re.compile(r'^(\d+)m\s+(Freestyle|Backstroke|Breaststroke|Butterfly|Medley)$')
@@ -157,7 +160,13 @@ def fetch_swimmer_data(swimmer_id, year=DEFAULT_YEAR):
 
 from concurrent.futures import ThreadPoolExecutor
 
-def fetch_swimmer_evolution(swimmer_id, start_year=2020, end_year=2026):
+def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
+    curr = get_current_year()
+    if end_year is None:
+        end_year = curr
+    if start_year is None:
+        start_year = end_year - 6
+
     headers = {
         'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
     }
@@ -165,22 +174,26 @@ def fetch_swimmer_evolution(swimmer_id, start_year=2020, end_year=2026):
 
     def fetch_single_year(target_year):
         url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
-        try:
-            resp = requests.get(url, headers=headers, timeout=10)
-            if not resp.ok:
-                return target_year, None, []
-            match = re.search(r'data-page="([^"]+)"', resp.text)
-            if not match:
-                return target_year, None, []
-            data = json.loads(html.unescape(match.group(1)))
-            props = data.get('props', {})
-            swimmer_info = props.get('swimmer', {})
-            swims = props.get('results_short', {}).get('data', []) + props.get('results_long', {}).get('data', [])
-            return target_year, swimmer_info, swims
-        except Exception:
-            return target_year, None, []
+        for attempt in range(2):
+            try:
+                resp = requests.get(url, headers=headers, timeout=12)
+                if not resp.ok:
+                    time.sleep(0.2)
+                    continue
+                match = re.search(r'data-page="([^"]+)"', resp.text)
+                if not match:
+                    continue
+                data = json.loads(html.unescape(match.group(1)))
+                props = data.get('props') or {}
+                swimmer_info = props.get('swimmer') or {}
+                short_data = (props.get('results_short') or {}).get('data') or []
+                long_data = (props.get('results_long') or {}).get('data') or []
+                return target_year, swimmer_info, short_data + long_data
+            except Exception:
+                time.sleep(0.2)
+        return target_year, None, []
 
-    with ThreadPoolExecutor(max_workers=min(len(years_range), 8)) as executor:
+    with ThreadPoolExecutor(max_workers=min(len(years_range), 4)) as executor:
         yearly_results = list(executor.map(fetch_single_year, years_range))
 
     event_regex = re.compile(r'^(\d+)m\s+(Freestyle|Backstroke|Breaststroke|Butterfly|Medley)$')
@@ -257,6 +270,29 @@ def fetch_swimmer_evolution(swimmer_id, start_year=2020, end_year=2026):
                     "date": "",
                     "competition": ""
                 }
+
+        # Fallback check: if yr_total is 0, invoke fetch_swimmer_data for this year as backup
+        if yr_total == 0:
+            try:
+                single_data = fetch_swimmer_data(swimmer_id, year=yr)
+                if single_data and not single_data.get("error") and single_data.get("total_score", 0) > 0:
+                    yr_total = single_data["total_score"]
+                    for stroke_item in single_data.get("strokes", []):
+                        cat = stroke_item["category"]
+                        sdata = stroke_item["data"]
+                        yr_strokes[cat] = {
+                            "points": sdata.get("points", 0),
+                            "event": f"{sdata.get('formatted_name', '')} {sdata.get('course', '')}".strip() if sdata.get('points') else "None",
+                            "time": sdata.get("swim_time", ""),
+                            "date": sdata.get("result_date", ""),
+                            "competition": sdata.get("competition", "")
+                        }
+                    if swimmer_name == "Unknown" and single_data.get("swimmer_name"):
+                        swimmer_name = single_data.get("swimmer_name")
+                        actual_id = single_data.get("swimmer_id", actual_id)
+                        club_name = single_data.get("club_name", "")
+            except Exception:
+                pass
 
         history.append({
             "year": yr,
@@ -444,7 +480,7 @@ _search_engine = SwimmerSearchEngine()
 def search_swimmers(query):
     return _search_engine.search(query)
 
-def print_stroke_profile(swimmer_id, year=DEFAULT_YEAR):
+def print_stroke_profile(swimmer_id, year=None):
     data = fetch_swimmer_data(swimmer_id, year=year)
     if "error" in data:
         print(data["error"])
@@ -475,5 +511,5 @@ if __name__ == "__main__":
         sys.exit(1)
     
     swimmer_id = sys.argv[1]
-    year = int(sys.argv[2]) if len(sys.argv) > 2 else DEFAULT_YEAR
+    year = int(sys.argv[2]) if len(sys.argv) > 2 else None
     print_stroke_profile(swimmer_id, year=year)

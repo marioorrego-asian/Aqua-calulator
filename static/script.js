@@ -50,6 +50,22 @@ document.addEventListener('DOMContentLoaded', () => {
         'Individual Medley': '#10b981'
     };
 
+    const CURRENT_YEAR = new Date().getFullYear();
+    const YEARS_BACK = 6; // Current year and 6 previous seasons (currentYear - x)
+
+    function populateYearSelect() {
+        yearSelect.innerHTML = '';
+        for (let i = 0; i <= YEARS_BACK; i++) {
+            const yr = CURRENT_YEAR - i;
+            const opt = document.createElement('option');
+            opt.value = yr.toString();
+            opt.textContent = yr.toString();
+            yearSelect.appendChild(opt);
+        }
+        yearSelect.value = CURRENT_YEAR.toString();
+    }
+    populateYearSelect();
+
     const activeLines = {
         'Total': true,
         'Freestyle': true,
@@ -116,7 +132,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        const selectedYear = yearSelect.value || '2026';
+        const selectedYear = yearSelect.value || CURRENT_YEAR.toString();
 
         try {
             const response = await fetch(`/api/swimmer/${swimmerId}?year=${selectedYear}`);
@@ -127,6 +143,9 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             swimmer1Data = data;
+            // Clear cached evolution so new calculations / years always stay fresh
+            delete swimmerEvolutionCache[swimmer1Data.swimmer_id];
+            delete swimmerEvolutionCache[swimmerId];
             renderSwimmerPanel('panel-1', data);
 
             if (!pentagonCard.classList.contains('hidden')) {
@@ -171,7 +190,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         }
 
-        const selectedYear = yearSelect.value || '2026';
+        const selectedYear = yearSelect.value || CURRENT_YEAR.toString();
 
         try {
             const response = await fetch(`/api/swimmer/${swimmerId}?year=${selectedYear}`);
@@ -241,10 +260,44 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
+    function syncEvolutionWithSwimmerData(evolutionData) {
+        if (!evolutionData || !evolutionData.history || !swimmer1Data) return;
+        const targetYear = swimmer1Data.target_year;
+        if (!targetYear || !swimmer1Data.total_score) return;
+
+        let histEntry = evolutionData.history.find(h => h.year === targetYear);
+        if (!histEntry) {
+            histEntry = { year: targetYear, total_score: 0, strokes: {} };
+            evolutionData.history.push(histEntry);
+            evolutionData.history.sort((a, b) => a.year - b.year);
+            if (evolutionData.years && !evolutionData.years.includes(targetYear)) {
+                evolutionData.years.push(targetYear);
+                evolutionData.years.sort((a, b) => a - b);
+            }
+        }
+
+        if (histEntry.total_score === 0 || histEntry.total_score < swimmer1Data.total_score) {
+            histEntry.total_score = swimmer1Data.total_score;
+            if (!histEntry.strokes) histEntry.strokes = {};
+            (swimmer1Data.strokes || []).forEach(stroke => {
+                const cat = stroke.category;
+                const d = stroke.data || {};
+                histEntry.strokes[cat] = {
+                    points: d.points || 0,
+                    event: d.points ? `${d.formatted_name || ''} ${d.course || ''}`.trim() : 'None',
+                    time: d.swim_time || '',
+                    date: d.result_date || '',
+                    competition: d.competition || ''
+                };
+            });
+        }
+    }
+
     async function loadAndRenderEvolution(swimmerId) {
         if (!swimmerId) return;
         if (swimmerEvolutionCache[swimmerId]) {
             currentEvolutionData = swimmerEvolutionCache[swimmerId];
+            syncEvolutionWithSwimmerData(currentEvolutionData);
             renderEvolutionChart(currentEvolutionData);
             return;
         }
@@ -256,6 +309,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (!resp.ok) {
                 throw new Error(data.error || 'Failed to fetch progression data');
             }
+            syncEvolutionWithSwimmerData(data);
             swimmerEvolutionCache[swimmerId] = data;
             currentEvolutionData = data;
             renderEvolutionChart(data);

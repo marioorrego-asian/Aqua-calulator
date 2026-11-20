@@ -1,6 +1,6 @@
 from flask import Flask, request, jsonify, send_from_directory
 import os
-from main import fetch_swimmer_data, fetch_swimmer_evolution, search_swimmers
+from main import fetch_swimmer_data, fetch_swimmer_evolution, search_swimmers, get_current_year
 
 app = Flask(__name__, static_url_path='', static_folder='static')
 
@@ -21,9 +21,10 @@ def get_swimmer_data(swimmer_id):
     if not swimmer_id.isdigit():
         return jsonify({"error": "Invalid Swimmer ID. Must be numeric."}), 400
         
-    year = request.args.get('year', default=2026, type=int)
-    if year < 2020 or year > 2026:
-        year = 2026
+    curr_year = get_current_year()
+    year = request.args.get('year', default=curr_year, type=int)
+    if year < 1990 or year > curr_year + 1:
+        year = curr_year
 
     data = fetch_swimmer_data(swimmer_id, year=year)
     if "error" in data:
@@ -36,8 +37,9 @@ def get_swimmer_evolution(swimmer_id):
     if not swimmer_id.isdigit():
         return jsonify({"error": "Invalid Swimmer ID. Must be numeric."}), 400
         
-    start_year = request.args.get('start_year', default=2020, type=int)
-    end_year = request.args.get('end_year', default=2026, type=int)
+    curr_year = get_current_year()
+    start_year = request.args.get('start_year', default=curr_year - 6, type=int)
+    end_year = request.args.get('end_year', default=curr_year, type=int)
     
     data = fetch_swimmer_evolution(swimmer_id, start_year=start_year, end_year=end_year)
     if "error" in data:
