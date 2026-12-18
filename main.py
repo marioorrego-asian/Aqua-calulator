@@ -36,6 +36,28 @@ SHORT_NAMES = {
 def format_event_name(distance, stroke):
     return f"{distance} {SHORT_NAMES[stroke]}"
 
+BROWSER_HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
+    'Accept-Language': 'sv-SE,sv;q=0.9,en-US;q=0.8,en;q=0.7',
+}
+
+def _extract_inertia_data(html_text):
+    """Extract Inertia page JSON from either Inertia v2 (<script data-page>) or v1 (data-page attr)."""
+    script_match = re.search(
+        r'<script[^>]*\bdata-page=[\'"][^\'"]*[\'"][^>]*>(.*?)</script>',
+        html_text,
+        re.DOTALL,
+    )
+    if script_match:
+        return json.loads(script_match.group(1))
+
+    attr_match = re.search(r'\bdata-page=([\'"])(\{.*?\})\1', html_text, re.DOTALL)
+    if attr_match:
+        return json.loads(html.unescape(attr_match.group(2)))
+
+    return None
+
 def resolve_points(swim, distance, category, course, gender):
     """Points for a swim. Uses Tempus' value, but recomputes locally when Tempus
     gives 0 (e.g. relay lead-off legs) and we know gender + base time."""
@@ -58,26 +80,33 @@ def resolve_points(swim, distance, category, course, gender):
 def fetch_swimmer_data(swimmer_id, year=None):
     target_year = int(year) if year else get_current_year()
     url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    }
-    
+
+    resp = None
+    last_err = None
+    for attempt in range(2):
+        try:
+            resp = requests.get(url, headers=BROWSER_HEADERS, timeout=12)
+            if resp.status_code == 403 and attempt == 0:
+                time.sleep(0.3)
+                continue
+            resp.raise_for_status()
+            last_err = None
+            break
+        except Exception as e:
+            last_err = e
+            if attempt == 0:
+                time.sleep(0.3)
+
+    if last_err is not None or resp is None:
+        return {"error": f"Error fetching data for swimmer {swimmer_id}: {last_err}"}
+
     try:
-        resp = requests.get(url, headers=headers)
-        resp.raise_for_status()
-    except Exception as e:
-        return {"error": f"Error fetching data for swimmer {swimmer_id}: {e}"}
-
-    match = re.search(r'data-page="([^"]+)"', resp.text)
-    if not match:
-        return {"error": "Could not find the data container on the page."}
-
-    data_page = html.unescape(match.group(1))
-
-    try:
-        data = json.loads(data_page)
+        data = _extract_inertia_data(resp.text)
     except json.JSONDecodeError:
         return {"error": "Failed to decode JSON data."}
+
+    if data is None:
+        return {"error": "Could not find the data container on the page."}
 
     props = data.get('props') or {}
     swimmer_info = props.get('swimmer') or {}
@@ -194,23 +223,19 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
     if start_year is None:
         start_year = end_year - 6
 
-    headers = {
-        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    }
     years_range = list(range(start_year, end_year + 1))
 
     def fetch_single_year(target_year):
         url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
         for attempt in range(2):
             try:
-                resp = requests.get(url, headers=headers, timeout=12)
+                resp = requests.get(url, headers=BROWSER_HEADERS, timeout=12)
                 if not resp.ok:
                     time.sleep(0.2)
                     continue
-                match = re.search(r'data-page="([^"]+)"', resp.text)
-                if not match:
+                data = _extract_inertia_data(resp.text)
+                if not data:
                     continue
-                data = json.loads(html.unescape(match.group(1)))
                 props = data.get('props') or {}
                 swimmer_info = props.get('swimmer') or {}
                 short_data = (props.get('results_short') or {}).get('data') or []
@@ -346,10 +371,13 @@ class SwimmerSearchEngine:
     def __init__(self):
         self.lock = threading.Lock()
         self.headers = {
-            'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'User-Agent': BROWSER_HEADERS['User-Agent'],
+            'Accept-Language': BROWSER_HEADERS['Accept-Language'],
             'X-Inertia': 'true',
             'Content-Type': 'application/json',
-            'Accept': 'application/json'
+            'Accept': 'application/json',
+            'Origin': 'https://www.tempusopen.se',
+            'Referer': 'https://www.tempusopen.se/swimmers',
         }
         self.cache = {}
         self.session = None
@@ -359,10 +387,9 @@ class SwimmerSearchEngine:
         with self.lock:
             try:
                 s = requests.Session()
-                r0 = s.get('https://www.tempusopen.se/swimmers', headers={'User-Agent': self.headers['User-Agent']}, timeout=8)
-                match = re.search(r'data-page=([\'"])(.*?)\1', r0.text)
-                if match:
-                    data = json.loads(html.unescape(match.group(2)))
+                r0 = s.get('https://www.tempusopen.se/swimmers', headers=BROWSER_HEADERS, timeout=8)
+                data = _extract_inertia_data(r0.text)
+                if data:
                     self.headers['X-Inertia-Version'] = data.get('version', '')
                 csrf = s.cookies.get('XSRF-TOKEN')
                 if csrf:
@@ -385,7 +412,7 @@ class SwimmerSearchEngine:
                 if not self.session:
                     self._init_session()
                 r = self.session.post('https://www.tempusopen.se/swimmers', headers=self.headers, json=payload, timeout=8)
-                if r.status_code in (409, 419):
+                if r.status_code in (403, 409, 419):
                     self._init_session()
                     continue
                 if r.status_code == 200:

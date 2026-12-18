@@ -66,10 +66,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     populateYearSelect();
 
-    const STROKE_NAMES = ["Freestyle", "Backstroke", "Breaststroke", "Butterfly", "Individual Medley"];
-
     const activeLines = {
-        'Total': false,
+        'Total': true,
         'Freestyle': true,
         'Backstroke': true,
         'Breaststroke': true,
@@ -162,7 +160,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             if (!evolutionCard.classList.contains('hidden')) {
-                resetEvolutionModes();
                 loadAndRenderEvolution(swimmer1Data.swimmer_id);
             }
 
@@ -240,27 +237,9 @@ document.addEventListener('DOMContentLoaded', () => {
         pentagonCard.classList.add('hidden');
     });
 
-    function updateLegendUI() {
-        if (!evolutionLegend) return;
-        evolutionLegend.querySelectorAll('.legend-pill').forEach(pill => {
-            const stroke = pill.getAttribute('data-stroke');
-            pill.classList.toggle('active', !!activeLines[stroke]);
-        });
-    }
-
-    function resetEvolutionModes() {
-        activeLines['Total'] = false;
-        STROKE_NAMES.forEach(s => {
-            activeLines[s] = true;
-        });
-        updateLegendUI();
-    }
-    updateLegendUI();
-
     evolutionToggleBtn.addEventListener('click', async () => {
         const isHidden = evolutionCard.classList.contains('hidden');
         if (isHidden) {
-            resetEvolutionModes();
             evolutionCard.classList.remove('hidden');
             evolutionCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             if (swimmer1Data) {
@@ -279,36 +258,8 @@ document.addEventListener('DOMContentLoaded', () => {
         evolutionLegend.querySelectorAll('.legend-pill').forEach(pill => {
             pill.addEventListener('click', () => {
                 const stroke = pill.getAttribute('data-stroke');
-
-                if (stroke === 'Total') {
-                    if (!activeLines['Total']) {
-                        // Switch from individual strokes to Total only
-                        activeLines['Total'] = true;
-                        STROKE_NAMES.forEach(s => {
-                            activeLines[s] = false;
-                        });
-                    } else {
-                        // Switch from Total back to individual strokes only
-                        activeLines['Total'] = false;
-                        STROKE_NAMES.forEach(s => {
-                            activeLines[s] = true;
-                        });
-                    }
-                } else {
-                    // Clicked an individual stroke
-                    if (activeLines['Total']) {
-                        // If Total is active, switch to strokes view and show this stroke
-                        activeLines['Total'] = false;
-                        STROKE_NAMES.forEach(s => {
-                            activeLines[s] = (s === stroke);
-                        });
-                    } else {
-                        activeLines[stroke] = !activeLines[stroke];
-                    }
-                }
-
-                updateLegendUI();
-
+                activeLines[stroke] = !activeLines[stroke];
+                pill.classList.toggle('active', activeLines[stroke]);
                 if (currentEvolutionData) {
                     renderEvolutionChart(currentEvolutionData);
                 }
