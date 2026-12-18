@@ -1,12 +1,17 @@
 from flask import Flask, request, jsonify, send_from_directory
 import os
 from main import fetch_swimmer_data, fetch_swimmer_evolution, search_swimmers, get_current_year
+from points import load_base_times
 
 app = Flask(__name__, static_url_path='', static_folder='static')
 
 @app.route('/')
 def index():
     return app.send_static_file('index.html')
+
+@app.route('/api/base-times', methods=['GET'])
+def get_base_times():
+    return jsonify(load_base_times())
 
 @app.route('/api/search', methods=['GET'])
 def search_swimmer_by_name():

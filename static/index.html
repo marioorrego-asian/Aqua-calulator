@@ -114,6 +114,10 @@
                             </div>
                         </div>
                         <div class="section-divider"></div>
+                        <div id="hypo-bar" class="hypo-bar hidden">
+                            <span id="hypo-bar-text" class="hypo-bar-text"></span>
+                            <button type="button" id="hypo-clear-all" class="cancel-btn">Clear all</button>
+                        </div>
                         <div class="strokes-grid"></div>
                     </div>
 
@@ -233,6 +237,49 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Stand-alone World Aquatics points calculator (always visible) -->
+            <section id="points-calculator" class="points-calc glass-card" aria-labelledby="points-calc-title">
+                <div class="points-calc-head">
+                    <h2 id="points-calc-title" class="points-calc-title">Points Calculator</h2>
+                    <p class="points-calc-sub">World Aquatics points &mdash; enter a time to get points, or points to get the time</p>
+                </div>
+                <div class="points-calc-selects">
+                    <label class="pc-field"><span>Gender</span>
+                        <select id="pc-gender" class="glass-select compact">
+                            <option value="M">Men</option>
+                            <option value="F">Women</option>
+                        </select>
+                    </label>
+                    <label class="pc-field"><span>Stroke</span>
+                        <select id="pc-stroke" class="glass-select compact"></select>
+                    </label>
+                    <label class="pc-field"><span>Distance</span>
+                        <select id="pc-distance" class="glass-select compact"></select>
+                    </label>
+                    <label class="pc-field"><span>Course</span>
+                        <select id="pc-course" class="glass-select compact">
+                            <option value="LCM">LCM (50 m)</option>
+                            <option value="SCM">SCM (25 m)</option>
+                        </select>
+                    </label>
+                    <label class="pc-field"><span>Base year</span>
+                        <select id="pc-year" class="glass-select compact"></select>
+                    </label>
+                </div>
+                <div class="points-calc-io">
+                    <label class="pc-field pc-io"><span>Time</span>
+                        <input id="pc-time" class="glass-input" type="text" inputmode="decimal" autocomplete="off"
+                            placeholder="e.g. 57.09 or 1:05.50">
+                    </label>
+                    <span class="pc-arrow" aria-hidden="true">&#8646;</span>
+                    <label class="pc-field pc-io"><span>Points</span>
+                        <input id="pc-points" class="glass-input" type="text" inputmode="numeric" autocomplete="off"
+                            placeholder="e.g. 649">
+                    </label>
+                </div>
+                <p id="pc-info" class="pc-info"></p>
+            </section>
         </main>
     </div>
 
@@ -263,6 +310,30 @@
             </div>
             <div class="empty-state hidden">No results this year</div>
 
+            <div class="hypo-zone hidden">
+                <div class="hypo-form hidden">
+                    <div class="hypo-lock"><span class="hypo-lock-icon" aria-hidden="true">&#128274;</span> <span class="hypo-lock-text"></span></div>
+                    <select class="glass-select compact hypo-gender hidden" aria-label="Gender">
+                        <option value="M">Men</option>
+                        <option value="F">Women</option>
+                    </select>
+                    <div class="hypo-fields">
+                        <select class="glass-select compact hypo-distance" aria-label="Distance"></select>
+                        <select class="glass-select compact hypo-course" aria-label="Course">
+                            <option value="LCM">LCM</option>
+                            <option value="SCM">SCM</option>
+                        </select>
+                        <input class="glass-input hypo-time" type="text" inputmode="decimal" autocomplete="off"
+                            placeholder="m:ss.hh" aria-label="Hypothetical time">
+                    </div>
+                    <div class="hypo-result"></div>
+                </div>
+                <div class="hypo-actions">
+                    <button type="button" class="hypo-btn hypo-minus" aria-label="Remove hypothetical time" title="Remove hypothetical time">&minus;</button>
+                    <button type="button" class="hypo-btn hypo-plus" aria-label="Add hypothetical time" title="Add hypothetical time">+</button>
+                </div>
+            </div>
+
             <div class="card-dropdown">
                 <div class="dropdown-inner">
                     <div class="dropdown-divider"></div>
@@ -272,6 +343,8 @@
         </div>
     </template>
 
+    <script src="/points.js"></script>
+    <script src="/calculator.js"></script>
     <script src="/script.js"></script>
 </body>
 
