@@ -1,0 +1,176 @@
+{
+  "meta": {
+    "source": "World Aquatics Points - Base Times (https://www.worldaquatics.com/swimming/points)",
+    "note": "SCM tables are named after the start year (valid 1 Sep - 31 Aug). LCM = calendar year. Update once a year with tools/import_base_times.py."
+  },
+  "tables": {
+    "2025": {
+      "SCM": {
+        "M": {
+          "50 Freestyle": 19.9,
+          "100 Freestyle": 44.84,
+          "200 Freestyle": 98.61,
+          "400 Freestyle": 212.25,
+          "800 Freestyle": 440.46,
+          "1500 Freestyle": 846.88,
+          "50 Backstroke": 22.11,
+          "100 Backstroke": 48.33,
+          "200 Backstroke": 105.63,
+          "50 Breaststroke": 24.95,
+          "100 Breaststroke": 55.28,
+          "200 Breaststroke": 120.16,
+          "50 Butterfly": 21.32,
+          "100 Butterfly": 47.71,
+          "200 Butterfly": 106.85,
+          "100 Individual Medley": 49.28,
+          "200 Individual Medley": 108.88,
+          "400 Individual Medley": 234.81
+        },
+        "F": {
+          "50 Freestyle": 22.83,
+          "100 Freestyle": 50.25,
+          "200 Freestyle": 110.31,
+          "400 Freestyle": 230.25,
+          "800 Freestyle": 477.42,
+          "1500 Freestyle": 908.24,
+          "50 Backstroke": 25.23,
+          "100 Backstroke": 54.02,
+          "200 Backstroke": 118.04,
+          "50 Breaststroke": 28.37,
+          "100 Breaststroke": 62.36,
+          "200 Breaststroke": 132.5,
+          "50 Butterfly": 23.94,
+          "100 Butterfly": 52.71,
+          "200 Butterfly": 119.32,
+          "100 Individual Medley": 55.11,
+          "200 Individual Medley": 121.63,
+          "400 Individual Medley": 255.48
+        }
+      },
+      "LCM": {
+        "M": {
+          "50 Freestyle": 20.91,
+          "100 Freestyle": 46.4,
+          "200 Freestyle": 102.0,
+          "400 Freestyle": 220.07,
+          "800 Freestyle": 452.12,
+          "1500 Freestyle": 870.67,
+          "50 Backstroke": 23.55,
+          "100 Backstroke": 51.6,
+          "200 Backstroke": 111.92,
+          "50 Breaststroke": 25.95,
+          "100 Breaststroke": 56.88,
+          "200 Breaststroke": 125.48,
+          "50 Butterfly": 22.27,
+          "100 Butterfly": 49.45,
+          "200 Butterfly": 110.34,
+          "200 Individual Medley": 114.0,
+          "400 Individual Medley": 242.5
+        },
+        "F": {
+          "50 Freestyle": 23.61,
+          "100 Freestyle": 51.71,
+          "200 Freestyle": 112.23,
+          "400 Freestyle": 235.38,
+          "800 Freestyle": 484.79,
+          "1500 Freestyle": 920.48,
+          "50 Backstroke": 26.86,
+          "100 Backstroke": 57.13,
+          "200 Backstroke": 123.14,
+          "50 Breaststroke": 29.16,
+          "100 Breaststroke": 64.13,
+          "200 Breaststroke": 137.55,
+          "50 Butterfly": 24.43,
+          "100 Butterfly": 55.18,
+          "200 Butterfly": 121.81,
+          "200 Individual Medley": 126.12,
+          "400 Individual Medley": 264.38
+        }
+      }
+    },
+    "2026": {
+      "LCM": {
+        "M": {
+          "50 Freestyle": 20.91,
+          "100 Freestyle": 46.4,
+          "200 Freestyle": 102.0,
+          "400 Freestyle": 219.96,
+          "800 Freestyle": 452.12,
+          "1500 Freestyle": 870.67,
+          "50 Backstroke": 23.55,
+          "100 Backstroke": 51.6,
+          "200 Backstroke": 111.92,
+          "50 Breaststroke": 25.95,
+          "100 Breaststroke": 56.88,
+          "200 Breaststroke": 125.48,
+          "50 Butterfly": 22.27,
+          "100 Butterfly": 49.45,
+          "200 Butterfly": 110.34,
+          "200 Individual Medley": 112.69,
+          "400 Individual Medley": 242.5
+        },
+        "F": {
+          "50 Freestyle": 23.61,
+          "100 Freestyle": 51.71,
+          "200 Freestyle": 112.23,
+          "400 Freestyle": 234.18,
+          "800 Freestyle": 484.12,
+          "1500 Freestyle": 920.48,
+          "50 Backstroke": 26.86,
+          "100 Backstroke": 57.13,
+          "200 Backstroke": 123.14,
+          "50 Breaststroke": 29.16,
+          "100 Breaststroke": 64.13,
+          "200 Breaststroke": 137.55,
+          "50 Butterfly": 24.43,
+          "100 Butterfly": 54.6,
+          "200 Butterfly": 121.81,
+          "200 Individual Medley": 125.7,
+          "400 Individual Medley": 263.65
+        }
+      },
+      "SCM": {
+        "M": {
+          "50 Freestyle": 19.9,
+          "100 Freestyle": 44.84,
+          "200 Freestyle": 98.61,
+          "400 Freestyle": 212.25,
+          "800 Freestyle": 440.46,
+          "1500 Freestyle": 846.88,
+          "50 Backstroke": 22.11,
+          "100 Backstroke": 48.16,
+          "200 Backstroke": 105.12,
+          "50 Breaststroke": 24.95,
+          "100 Breaststroke": 55.28,
+          "200 Breaststroke": 119.52,
+          "50 Butterfly": 21.32,
+          "100 Butterfly": 47.68,
+          "200 Butterfly": 106.85,
+          "100 Individual Medley": 49.28,
+          "200 Individual Medley": 108.88,
+          "400 Individual Medley": 234.81
+        },
+        "F": {
+          "50 Freestyle": 22.83,
+          "100 Freestyle": 49.93,
+          "200 Freestyle": 109.36,
+          "400 Freestyle": 230.25,
+          "800 Freestyle": 474.0,
+          "1500 Freestyle": 908.24,
+          "50 Backstroke": 25.23,
+          "100 Backstroke": 54.02,
+          "200 Backstroke": 117.33,
+          "50 Breaststroke": 28.37,
+          "100 Breaststroke": 62.36,
+          "200 Breaststroke": 132.5,
+          "50 Butterfly": 23.72,
+          "100 Butterfly": 52.71,
+          "200 Butterfly": 119.32,
+          "100 Individual Medley": 55.11,
+          "200 Individual Medley": 121.63,
+          "400 Individual Medley": 255.48
+        }
+      }
+    }
+  }
+}

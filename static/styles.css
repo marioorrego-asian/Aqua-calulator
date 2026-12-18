@@ -1720,3 +1720,224 @@ body.tab-hidden .spinner {
         transform: none;
     }
 }
+/* ---------- Points calculator ---------- */
+.points-calc {
+    padding: 1.6rem 1.5rem 1.4rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+}
+
+.points-calc:hover {
+    transform: none;
+}
+
+.points-calc-head {
+    position: relative;
+    z-index: 3;
+}
+
+.points-calc-title {
+    font-size: 1.15rem;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.points-calc-sub {
+    margin-top: 0.25rem;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+}
+
+.points-calc-selects,
+.points-calc-io {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.8rem;
+    align-items: flex-end;
+}
+
+.pc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.pc-field .glass-select,
+.pc-field .glass-input {
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+.glass-select.compact {
+    padding: 0.6rem 1.9rem 0.6rem 0.8rem;
+    font-size: 0.88rem;
+    border-radius: 10px;
+    background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+        linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+    background-position: calc(100% - 14px) 52%, calc(100% - 9px) 52%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+}
+
+.pc-io {
+    flex: 1;
+    min-width: 150px;
+}
+
+.pc-io .glass-input {
+    font-size: 1.15rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.pc-arrow {
+    align-self: flex-end;
+    padding-bottom: 0.7rem;
+    font-size: 1.3rem;
+    color: var(--text-secondary);
+}
+
+.pc-info {
+    position: relative;
+    z-index: 3;
+    min-height: 1.1em;
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+}
+
+.pc-info.error {
+    color: var(--error);
+}
+
+/* ---------- Hypothetical times ---------- */
+.hypo-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    flex-wrap: wrap;
+    margin-bottom: 0.9rem;
+    padding: 0.55rem 0.9rem;
+    border-radius: 12px;
+    border: 1px dashed rgba(59, 130, 246, 0.4);
+    background: rgba(59, 130, 246, 0.07);
+}
+
+.hypo-bar-text {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--accent-blue);
+    font-variant-numeric: tabular-nums;
+}
+
+.hypo-zone {
+    position: relative;
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: auto;
+}
+
+.hypo-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hypo-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid var(--glass-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-secondary);
+    font-size: 1.05rem;
+    line-height: 1;
+    font-family: 'Inter', sans-serif;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.1s ease;
+}
+
+.hypo-btn:hover:not(:disabled) {
+    background: rgba(59, 130, 246, 0.18);
+    border-color: rgba(59, 130, 246, 0.5);
+    color: var(--text-primary);
+}
+
+.hypo-btn:active:not(:disabled) {
+    transform: scale(0.92);
+}
+
+.hypo-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
+.hypo-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.hypo-lock {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+}
+
+.hypo-fields {
+    display: flex;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.hypo-fields .glass-select.compact {
+    padding-top: 0.45rem;
+    padding-bottom: 0.45rem;
+    font-size: 0.8rem;
+}
+
+.hypo-time {
+    min-width: 0;
+    flex: 1 1 90px;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.85rem;
+    border-radius: 10px;
+    font-variant-numeric: tabular-nums;
+}
+
+.hypo-result {
+    min-height: 1.1em;
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--accent-blue);
+}
+
+.hypo-result.error {
+    color: var(--error);
+    font-weight: 500;
+}
+
+.stroke-card.is-hypo {
+    border-color: rgba(59, 130, 246, 0.55);
+}
+
+.stroke-card.is-hypo .stroke-points-badge {
+    background: rgba(59, 130, 246, 0.22);
+}
+
+.swimmer-panel.has-hypo .score-num {
+    color: var(--accent-blue);
+}

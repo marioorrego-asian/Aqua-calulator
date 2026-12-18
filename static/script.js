@@ -84,6 +84,13 @@ document.addEventListener('DOMContentLoaded', () => {
     let swimmer2Data = null;
     let compareModeActive = false;
 
+    const AP = window.AquaPoints;
+    // Hypothetical times (swimmer 1 only): category -> overlay for stroke.data
+    let hypoResults = {};
+    const hypoCards = {}; // category -> card element in panel 1
+    const hypoBar = document.getElementById('hypo-bar');
+    const hypoBarText = document.getElementById('hypo-bar-text');
+
     const handleVisibility = () => {
         document.body.classList.toggle('tab-hidden', document.hidden);
     };
@@ -151,7 +158,7 @@ document.addEventListener('DOMContentLoaded', () => {
             renderSwimmerPanel('panel-1', data);
 
             if (!pentagonCard.classList.contains('hidden')) {
-                renderPentagonChart(swimmer1Data);
+                renderPentagonChart(effectiveSwimmer1());
             }
 
             if (!evolutionCard.classList.contains('hidden')) {
@@ -221,7 +228,7 @@ document.addEventListener('DOMContentLoaded', () => {
     pentagonToggleBtn.addEventListener('click', () => {
         const isHidden = pentagonCard.classList.contains('hidden');
         if (isHidden) {
-            if (swimmer1Data) renderPentagonChart(swimmer1Data);
+            if (swimmer1Data) renderPentagonChart(effectiveSwimmer1());
             pentagonCard.classList.remove('hidden');
             pentagonCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         } else {
@@ -776,6 +783,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!panel) return;
 
         const targetPanel = panelId === 'compare-results' ? panel : panel;
+        const isMain = panelId === 'panel-1';
+        if (isMain) {
+            hypoResults = {};
+            Object.keys(hypoCards).forEach(k => delete hypoCards[k]);
+            if (hypoBar) hypoBar.classList.add('hidden');
+            panel.classList.remove('has-hypo');
+        }
 
         targetPanel.querySelector('.swimmer-name').textContent = data.swimmer_name;
         const club = data.club_name ? `${data.club_name} · ` : '';
@@ -847,7 +861,188 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
             }
 
+            if (isMain) {
+                setupHypoCard(cardRoot, stroke);
+            } else {
+                const hz = card.querySelector('.hypo-zone');
+                if (hz) hz.remove();
+            }
+
             strokesGrid.appendChild(card);
+        });
+    }
+
+    // ---------- Hypothetical times (swimmer 1) ----------
+
+    const GENDER_LABEL = { M: 'Men', F: 'Women' };
+
+    function effectiveSwimmer1() {
+        if (!swimmer1Data || !Object.keys(hypoResults).length) return swimmer1Data;
+        const strokes = swimmer1Data.strokes.map(s => (
+            hypoResults[s.category]
+                ? { category: s.category, data: { ...s.data, ...hypoResults[s.category] } }
+                : s
+        ));
+        return {
+            ...swimmer1Data,
+            strokes,
+            total_score: strokes.reduce((sum, s) => sum + (s.data.points || 0), 0)
+        };
+    }
+
+    function paintCard(cardRoot, cat) {
+        const real = cardRoot._real;
+        const h = hypoResults[cat];
+        const d = h ? { ...real.data, ...h } : real.data;
+        const hasData = d.points > 0;
+
+        cardRoot.classList.toggle('is-hypo', !!h);
+        cardRoot.querySelector('.stroke-points').textContent = d.points;
+        cardRoot.querySelector('.stroke-points-badge').style.opacity = hasData ? '' : '0.35';
+        cardRoot.querySelector('.stroke-details').classList.toggle('hidden', !hasData);
+        cardRoot.querySelector('.card-footer').classList.toggle('hidden', !hasData);
+        cardRoot.querySelector('.empty-state').classList.toggle('hidden', hasData);
+        if (hasData) {
+            cardRoot.querySelector('.event-name').textContent = `${d.formatted_name} ${d.course}`.trim();
+            cardRoot.querySelector('.event-time').textContent = d.swim_time;
+            cardRoot.querySelector('.event-date').textContent = d.result_date;
+            cardRoot.querySelector('.event-comp').textContent = d.competition;
+            cardRoot.querySelector('.footer-sep').classList.toggle('hidden', !d.competition);
+        }
+    }
+
+    function applyHypotheticals() {
+        if (!swimmer1Data) return;
+        const eff = effectiveSwimmer1();
+        Object.entries(hypoCards).forEach(([cat, cardRoot]) => paintCard(cardRoot, cat));
+
+        const panel = document.getElementById('panel-1');
+        panel.querySelector('.total-score-value').textContent = eff.total_score;
+
+        const active = Object.keys(hypoResults).length;
+        panel.classList.toggle('has-hypo', active > 0);
+        if (hypoBar) {
+            hypoBar.classList.toggle('hidden', active === 0);
+            const diff = eff.total_score - swimmer1Data.total_score;
+            hypoBarText.textContent = active
+                ? `Hypothetical total ${eff.total_score} pts (${diff >= 0 ? '+' : ''}${diff} vs actual ${swimmer1Data.total_score})`
+                : '';
+        }
+
+        if (!pentagonCard.classList.contains('hidden')) renderPentagonChart(eff);
+        if (compareModeActive && swimmer2Data) renderComparisonSummary();
+    }
+
+    function setupHypoCard(cardRoot, stroke) {
+        const cat = stroke.category;
+        const zone = cardRoot.querySelector('.hypo-zone');
+        if (!zone || !AP) return;
+
+        const form = zone.querySelector('.hypo-form');
+        const lockText = zone.querySelector('.hypo-lock-text');
+        const genderSel = zone.querySelector('.hypo-gender');
+        const distSel = zone.querySelector('.hypo-distance');
+        const courseSel = zone.querySelector('.hypo-course');
+        const timeIn = zone.querySelector('.hypo-time');
+        const resultEl = zone.querySelector('.hypo-result');
+        const plus = zone.querySelector('.hypo-plus');
+        const minus = zone.querySelector('.hypo-minus');
+
+        cardRoot._real = stroke;
+        hypoCards[cat] = cardRoot;
+        zone.classList.remove('hidden');
+        zone.addEventListener('click', (e) => e.stopPropagation());
+        minus.disabled = true;
+
+        // Gender and stroke are locked to the swimmer; gender is only selectable if Tempus did not tell us.
+        const knownGender = swimmer1Data.gender;
+        if (knownGender) {
+            lockText.textContent = `${GENDER_LABEL[knownGender]} \u00b7 ${cat}`;
+        } else {
+            lockText.textContent = cat;
+            genderSel.classList.remove('hidden');
+        }
+        const gender = () => knownGender || genderSel.value;
+
+        const realCourse = stroke.data.course === 'SCM' ? 'SCM' : 'LCM';
+        courseSel.value = realCourse;
+
+        function fillDistances() {
+            const prev = distSel.value || String(parseInt(stroke.data.formatted_name, 10) || 100);
+            const list = AP.DISTANCES[courseSel.value][cat];
+            distSel.innerHTML = '';
+            list.forEach(dist => {
+                const o = document.createElement('option');
+                o.value = String(dist);
+                o.textContent = `${dist} m`;
+                distSel.appendChild(o);
+            });
+            distSel.value = list.includes(Number(prev)) ? prev : (list.includes(100) ? '100' : String(list[0]));
+        }
+        fillDistances();
+
+        function update() {
+            const secs = AP.parseTime(timeIn.value);
+            delete hypoResults[cat];
+            if (!timeIn.value.trim()) {
+                resultEl.textContent = '';
+                resultEl.classList.remove('error');
+            } else if (!secs) {
+                resultEl.textContent = 'Unrecognised time';
+                resultEl.classList.add('error');
+            } else {
+                const dist = Number(distSel.value);
+                const found = AP.lookupBase(swimmer1Data.target_year, courseSel.value, gender(), dist, cat);
+                if (!found) {
+                    resultEl.textContent = 'No base time available for this event yet';
+                    resultEl.classList.add('error');
+                } else {
+                    const pts = AP.pointsFromTime(found.base, secs);
+                    hypoResults[cat] = {
+                        points: pts,
+                        formatted_name: `${dist} ${AP.SHORT_NAMES[cat]}`,
+                        course: courseSel.value,
+                        swim_time: AP.formatTime(secs),
+                        result_date: 'Hypothetical',
+                        competition: ''
+                    };
+                    resultEl.textContent = `${pts} pts`;
+                    resultEl.classList.remove('error');
+                }
+            }
+            applyHypotheticals();
+        }
+
+        function reset() {
+            form.classList.add('hidden');
+            timeIn.value = '';
+            resultEl.textContent = '';
+            resultEl.classList.remove('error');
+            minus.disabled = true;
+            delete hypoResults[cat];
+        }
+        cardRoot._resetHypo = reset;
+
+        plus.addEventListener('click', () => {
+            form.classList.remove('hidden');
+            minus.disabled = false;
+            timeIn.focus();
+        });
+        minus.addEventListener('click', () => {
+            reset();
+            applyHypotheticals();
+        });
+        courseSel.addEventListener('change', () => { fillDistances(); update(); });
+        [distSel, genderSel].forEach(el => el.addEventListener('change', update));
+        timeIn.addEventListener('input', update);
+    }
+
+    const hypoClearAll = document.getElementById('hypo-clear-all');
+    if (hypoClearAll) {
+        hypoClearAll.addEventListener('click', () => {
+            Object.values(hypoCards).forEach(c => c._resetHypo && c._resetHypo());
+            hypoResults = {};
+            applyHypotheticals();
         });
     }
 
@@ -896,9 +1091,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderComparisonSummary() {
         if (!swimmer1Data || !swimmer2Data) return;
+        const s1Eff = effectiveSwimmer1();
 
         const winnerAnnounceEl = document.getElementById('winner-announcement');
-        const totalDiff = swimmer1Data.total_score - swimmer2Data.total_score;
+        const totalDiff = s1Eff.total_score - swimmer2Data.total_score;
 
         if (totalDiff > 0) {
             winnerAnnounceEl.innerHTML = `<div class="total-diff-val positive">+${totalDiff} pts</div>`;
@@ -913,7 +1109,7 @@ document.addEventListener('DOMContentLoaded', () => {
         summaryList.innerHTML = '';
 
         displayOrder.forEach(strokeName => {
-            const s1 = swimmer1Data.strokes.find(s => s.category === strokeName);
+            const s1 = s1Eff.strokes.find(s => s.category === strokeName);
             const s2 = swimmer2Data.strokes.find(s => s.category === strokeName);
 
             const s1Points = s1 ? s1.data.points : 0;

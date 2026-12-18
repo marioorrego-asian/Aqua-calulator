@@ -10,6 +10,8 @@ from datetime import datetime
 from urllib.parse import unquote
 from concurrent.futures import ThreadPoolExecutor
 
+from points import parse_time, points_from_time, lookup_base_time, table_year, normalize_gender
+
 def get_current_year():
     return datetime.now().year
 
@@ -33,6 +35,25 @@ SHORT_NAMES = {
 
 def format_event_name(distance, stroke):
     return f"{distance} {SHORT_NAMES[stroke]}"
+
+def resolve_points(swim, distance, category, course, gender):
+    """Points for a swim. Uses Tempus' value, but recomputes locally when Tempus
+    gives 0 (e.g. relay lead-off legs) and we know gender + base time."""
+    points = swim.get('aqua_points') or 0
+    if points or not gender:
+        return points, False
+    seconds = parse_time(swim.get('swim_time'))
+    result_date = swim.get('result_date', '')
+    if not seconds or len(result_date) < 7:
+        return points, False
+    try:
+        year, month = int(result_date[:4]), int(result_date[5:7])
+    except ValueError:
+        return points, False
+    base, _ = lookup_base_time(table_year(course, year, month), course, gender, distance, category)
+    if not base:
+        return points, False
+    return points_from_time(base, seconds), True
 
 def fetch_swimmer_data(swimmer_id, year=None):
     target_year = int(year) if year else get_current_year()
@@ -63,6 +84,9 @@ def fetch_swimmer_data(swimmer_id, year=None):
     swimmer_name = swimmer_info.get('name', 'Unknown')
     actual_id = swimmer_info.get('id', swimmer_id)
     club_name = swimmer_info.get('club_name', '')
+    gender = normalize_gender(
+        swimmer_info.get('class_name') or swimmer_info.get('gender') or swimmer_info.get('sex')
+    )
     birth_year_str = swimmer_info.get('birth_year')
     try:
         birth_year = int(birth_year_str) if birth_year_str else None
@@ -91,8 +115,7 @@ def fetch_swimmer_data(swimmer_id, year=None):
         stroke = match.group(2)
         
         category = CATEGORIES[stroke]
-        points = swim.get('aqua_points', 0)
-        
+
         pool_type = swim.get('pool_type_name', '')
         if pool_type == '50 M':
             course = 'LCM'
@@ -100,10 +123,13 @@ def fetch_swimmer_data(swimmer_id, year=None):
             course = 'SCM'
         else:
             course = pool_type
-            
+
+        points, recomputed = resolve_points(swim, distance, category, course, gender)
+
         event_key = (distance, course)
         swim_data = {
             "points": points,
+            "points_recomputed": recomputed,
             "formatted_name": format_event_name(distance, stroke),
             "course": course,
             "swim_time": swim.get('swim_time', ''),
@@ -154,6 +180,7 @@ def fetch_swimmer_data(swimmer_id, year=None):
         "swimmer_id": actual_id,
         "target_year": target_year,
         "age": age,
+        "gender": gender,
         "strokes": strokes_list,
         "total_score": total_score
     }
@@ -203,6 +230,12 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
     swimmer_name = "Unknown"
     actual_id = swimmer_id
     club_name = ""
+    evo_gender = None
+    for _yr, _info, _swims in yearly_results:
+        if _info:
+            evo_gender = normalize_gender(_info.get('class_name') or _info.get('gender') or _info.get('sex'))
+            if evo_gender:
+                break
 
     for yr, swimmer_info, all_swims in sorted(yearly_results, key=lambda x: x[0]):
         if swimmer_info and swimmer_name == "Unknown":
@@ -224,7 +257,6 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
             distance = match.group(1)
             stroke = match.group(2)
             category = CATEGORIES[stroke]
-            points = swim.get('aqua_points', 0)
 
             pool_type = swim.get('pool_type_name', '')
             if pool_type == '50 M':
@@ -233,6 +265,8 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
                 course = 'SCM'
             else:
                 course = pool_type
+
+            points, _ = resolve_points(swim, distance, category, course, evo_gender)
 
             event_key = (distance, course)
             swim_data = {
