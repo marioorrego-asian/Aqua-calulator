@@ -72,7 +72,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (lastEdited === 'time') {
             const secs = AP.parseTime(timeEl.value);
             pointsEl.value = secs ? String(AP.pointsFromTime(found.base, secs)) : '';
-            if (timeEl.value.trim() && !secs) setInfo('Unrecognised time. Use e.g. 57.09 or 1:05.50.', true);
+            if (timeEl.value.trim() && !secs) setInfo('Unrecognised time', true);
         } else {
             const pts = parseInt(pointsEl.value, 10);
             const t = pts > 0 ? AP.timeFromPoints(found.base, pts) : null;
