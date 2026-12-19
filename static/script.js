@@ -6,6 +6,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnText = document.getElementById('btn-text');
     const btnSpinner = document.getElementById('btn-spinner');
     const errorMsg = document.getElementById('error-message');
+    const staleNotice = document.getElementById('stale-notice');
+    const evolutionNotice = document.getElementById('evolution-notice');
     const resultsContainer = document.getElementById('results-container');
     const template = document.getElementById('stroke-card-template');
 
@@ -126,6 +128,9 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const searchResp = await fetch(`/api/search?q=${encodeURIComponent(swimmerId)}`);
                 const results = await searchResp.json();
+                if (!searchResp.ok) {
+                    throw new Error((results && results.error) || 'Sökningen misslyckades. Försök igen.');
+                }
                 if (results && results.length > 0) {
                     swimmerId = results[0].id;
                     input.value = swimmerId;
@@ -150,6 +155,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             swimmer1Data = data;
+            showStaleNotice(data.stale_since);
             // Clear cached evolution so new calculations / years always stay fresh
             delete swimmerEvolutionCache[swimmer1Data.swimmer_id];
             delete swimmerEvolutionCache[swimmerId];
@@ -184,6 +190,9 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const searchResp = await fetch(`/api/search?q=${encodeURIComponent(swimmerId)}`);
                 const results = await searchResp.json();
+                if (!searchResp.ok) {
+                    throw new Error((results && results.error) || 'Sökningen misslyckades. Försök igen.');
+                }
                 if (results && results.length > 0) {
                     swimmerId = results[0].id;
                     compareInput.value = swimmerId;
@@ -310,11 +319,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         evolutionLoading.classList.remove('hidden');
+        if (evolutionNotice) evolutionNotice.classList.add('hidden');
         try {
             const resp = await fetch(`/api/swimmer/${swimmerId}/evolution`);
             const data = await resp.json();
             if (!resp.ok) {
                 throw new Error(data.error || 'Failed to fetch progression data');
+            }
+            if (evolutionNotice && data.missing_years && data.missing_years.length) {
+                evolutionNotice.textContent = `Kunde inte hämta ${data.missing_years.join(', ')} från Tempus \u2013 grafen saknar dessa år.`;
+                evolutionNotice.classList.remove('hidden');
             }
             syncEvolutionWithSwimmerData(data);
             swimmerEvolutionCache[swimmerId] = data;
@@ -322,6 +336,10 @@ document.addEventListener('DOMContentLoaded', () => {
             renderEvolutionChart(data);
         } catch (err) {
             console.error('Evolution fetch error:', err);
+            if (evolutionNotice) {
+                evolutionNotice.textContent = err.message;
+                evolutionNotice.classList.remove('hidden');
+            }
         } finally {
             evolutionLoading.classList.add('hidden');
         }
@@ -1142,6 +1160,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function hideError() {
         errorMsg.classList.add('hidden');
+        if (staleNotice) staleNotice.classList.add('hidden');
+    }
+
+    function showStaleNotice(staleSinceEpoch) {
+        if (!staleNotice) return;
+        if (!staleSinceEpoch) {
+            staleNotice.classList.add('hidden');
+            return;
+        }
+        const when = new Date(staleSinceEpoch * 1000).toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' });
+        staleNotice.textContent = `Visar sparade resultat från kl ${when} \u2013 Tempus svarar inte just nu.`;
+        staleNotice.classList.remove('hidden');
     }
 
     function animateValue(el, start, end, duration) {
@@ -1307,7 +1337,12 @@ document.addEventListener('DOMContentLoaded', () => {
                     });
                     const data = await res.json();
                     if (inputEl.value.trim() === currentVal) {
-                        renderResults(data, currentVal);
+                        if (!res.ok) {
+                            dropdownEl.innerHTML = `<div class="dropdown-message-item"></div>`;
+                            dropdownEl.firstChild.textContent = (data && data.error) || 'Could not search. Please try again.';
+                        } else {
+                            renderResults(data, currentVal);
+                        }
                     }
                 } catch (err) {
                     if (err.name === 'AbortError') {
@@ -1321,7 +1356,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         currentAbortCtrl = null;
                     }
                 }
-            }, 300);
+            }, 450);
         });
 
         inputEl.addEventListener('keydown', (e) => {

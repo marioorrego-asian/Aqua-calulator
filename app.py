@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify, send_from_directory
 import os
 from main import fetch_swimmer_data, fetch_swimmer_evolution, search_swimmers, get_current_year
+from tempus_client import TempusError, TempusBlocked, BLOCKED_MESSAGE
 from points import load_base_times
 
 app = Flask(__name__, static_url_path='', static_folder='static')
@@ -18,7 +19,12 @@ def search_swimmer_by_name():
     q = request.args.get('q', '').strip()
     if not q or len(q) < 2:
         return jsonify([])
-    results = search_swimmers(q)
+    try:
+        results = search_swimmers(q)
+    except TempusBlocked:
+        return jsonify({"error": BLOCKED_MESSAGE, "blocked": True}), 503
+    except TempusError as e:
+        return jsonify({"error": f"Kunde inte söka hos Tempus: {e}"}), 502
     return jsonify(results)
 
 @app.route('/api/swimmer/<swimmer_id>', methods=['GET'])
@@ -33,7 +39,7 @@ def get_swimmer_data(swimmer_id):
 
     data = fetch_swimmer_data(swimmer_id, year=year)
     if "error" in data:
-        return jsonify(data), 500
+        return jsonify(data), 503 if data.get("blocked") else 500
         
     return jsonify(data)
 
@@ -48,7 +54,7 @@ def get_swimmer_evolution(swimmer_id):
     
     data = fetch_swimmer_evolution(swimmer_id, start_year=start_year, end_year=end_year)
     if "error" in data:
-        return jsonify(data), 500
+        return jsonify(data), 503 if data.get("blocked") else 500
         
     return jsonify(data)
 

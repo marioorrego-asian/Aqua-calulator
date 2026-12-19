@@ -1941,3 +1941,14 @@ body.tab-hidden .spinner {
 .swimmer-panel.has-hypo .score-num {
     color: var(--accent-blue);
 }
+
+/* ---------- Tempus notices ---------- */
+.stale-notice {
+    margin-top: 0.8rem;
+    padding: 0.6rem 0.9rem;
+    border-radius: 10px;
+    font-size: 0.82rem;
+    color: var(--text-secondary);
+    border: 1px solid rgba(245, 158, 11, 0.45);
+    background: rgba(245, 158, 11, 0.08);
+}

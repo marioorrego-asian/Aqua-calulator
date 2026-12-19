@@ -90,3 +90,17 @@ Base times live in `data/base_times.json` (`tables → year → LCM/SCM → M/F 
 python3 tools/import_base_times.py "Points-Base-times-SCM-and-LCM-2027.pdf"   # needs pdftotext
 python3 -m unittest test_points
 ```
+
+## Talking to Tempus (403 / rate limiting)
+
+All requests to tempusopen.se go through `tempus_client.py`:
+
+- one shared session with cookies; after a 403 a fresh session is started
+- back-off retries (about 1 s, then 3 s, plus jitter; honours `Retry-After`) on 403, 429, 5xx and network errors
+- a small in-memory cache of swimmer pages (default 10 minutes, max 32 pages, nothing is written to disk). If Tempus fails, a saved copy (up to 24 h old) is shown with a notice. Set `TEMPUS_CACHE_TTL=0` to turn the cache off completely
+- after a confirmed block the app stops sending requests for 30 s, so it does not hammer Tempus while blocked
+- blocks are reported to the user ("Tempus blockerar eller svarar inte just nu") instead of "no swimmers found", and every 403/429 is logged with status, `Retry-After`, `Server` and the start of the response body, so the Render logs show whether it is rate limiting or a block
+
+If the same code works from your own computer but not from Render, the cause is most likely Render's IP addresses; code changes cannot fix that. Ask Tempus about API access.
+
+Tests: `python3 -m unittest test_tempus_client test_points`
