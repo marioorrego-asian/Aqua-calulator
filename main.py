@@ -11,6 +11,10 @@ from urllib.parse import unquote
 from concurrent.futures import ThreadPoolExecutor
 
 from points import parse_time, points_from_time, lookup_base_time, table_year, normalize_gender
+from tempus_client import (
+    BASE_URL, BLOCKED_MESSAGE, TempusError, TempusBlocked,
+    request as tempus_request, fetch_swimmer_page, get_session, extract_inertia_data,
+)
 
 def get_current_year():
     return datetime.now().year
@@ -36,28 +40,6 @@ SHORT_NAMES = {
 def format_event_name(distance, stroke):
     return f"{distance} {SHORT_NAMES[stroke]}"
 
-BROWSER_HEADERS = {
-    'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-    'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-    'Accept-Language': 'sv-SE,sv;q=0.9,en-US;q=0.8,en;q=0.7',
-}
-
-def _extract_inertia_data(html_text):
-    """Extract Inertia page JSON from either Inertia v2 (<script data-page>) or v1 (data-page attr)."""
-    script_match = re.search(
-        r'<script[^>]*\bdata-page=[\'"][^\'"]*[\'"][^>]*>(.*?)</script>',
-        html_text,
-        re.DOTALL,
-    )
-    if script_match:
-        return json.loads(script_match.group(1))
-
-    attr_match = re.search(r'\bdata-page=([\'"])(\{.*?\})\1', html_text, re.DOTALL)
-    if attr_match:
-        return json.loads(html.unescape(attr_match.group(2)))
-
-    return None
-
 def resolve_points(swim, distance, category, course, gender):
     """Points for a swim. Uses Tempus' value, but recomputes locally when Tempus
     gives 0 (e.g. relay lead-off legs) and we know gender + base time."""
@@ -79,34 +61,13 @@ def resolve_points(swim, distance, category, course, gender):
 
 def fetch_swimmer_data(swimmer_id, year=None):
     target_year = int(year) if year else get_current_year()
-    url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
-
-    resp = None
-    last_err = None
-    for attempt in range(2):
-        try:
-            resp = requests.get(url, headers=BROWSER_HEADERS, timeout=12)
-            if resp.status_code == 403 and attempt == 0:
-                time.sleep(0.3)
-                continue
-            resp.raise_for_status()
-            last_err = None
-            break
-        except Exception as e:
-            last_err = e
-            if attempt == 0:
-                time.sleep(0.3)
-
-    if last_err is not None or resp is None:
-        return {"error": f"Error fetching data for swimmer {swimmer_id}: {last_err}"}
 
     try:
-        data = _extract_inertia_data(resp.text)
-    except json.JSONDecodeError:
-        return {"error": "Failed to decode JSON data."}
-
-    if data is None:
-        return {"error": "Could not find the data container on the page."}
+        data, stale_since = fetch_swimmer_page(swimmer_id, target_year)
+    except TempusBlocked:
+        return {"error": BLOCKED_MESSAGE, "blocked": True}
+    except TempusError as e:
+        return {"error": f"Error fetching data for swimmer {swimmer_id}: {e}"}
 
     props = data.get('props') or {}
     swimmer_info = props.get('swimmer') or {}
@@ -211,7 +172,8 @@ def fetch_swimmer_data(swimmer_id, year=None):
         "age": age,
         "gender": gender,
         "strokes": strokes_list,
-        "total_score": total_score
+        "total_score": total_score,
+        "stale_since": stale_since
     }
 
 from concurrent.futures import ThreadPoolExecutor
@@ -225,28 +187,27 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
 
     years_range = list(range(start_year, end_year + 1))
 
-    def fetch_single_year(target_year):
-        url = f"https://www.tempusopen.se/swimmers/{swimmer_id}/swimming?from_date={target_year}-01-01&to_date={target_year}-12-31"
-        for attempt in range(2):
-            try:
-                resp = requests.get(url, headers=BROWSER_HEADERS, timeout=12)
-                if not resp.ok:
-                    time.sleep(0.2)
-                    continue
-                data = _extract_inertia_data(resp.text)
-                if not data:
-                    continue
-                props = data.get('props') or {}
-                swimmer_info = props.get('swimmer') or {}
-                short_data = (props.get('results_short') or {}).get('data') or []
-                long_data = (props.get('results_long') or {}).get('data') or []
-                return target_year, swimmer_info, short_data + long_data
-            except Exception:
-                time.sleep(0.2)
-        return target_year, None, []
+    failed_years = {}
 
-    with ThreadPoolExecutor(max_workers=min(len(years_range), 4)) as executor:
+    def fetch_single_year(target_year):
+        try:
+            data, _stale = fetch_swimmer_page(swimmer_id, target_year)
+        except TempusError as e:
+            failed_years[target_year] = e
+            return target_year, None, []
+        props = data.get('props') or {}
+        swimmer_info = props.get('swimmer') or {}
+        short_data = (props.get('results_short') or {}).get('data') or []
+        long_data = (props.get('results_long') or {}).get('data') or []
+        return target_year, swimmer_info, short_data + long_data
+
+    with ThreadPoolExecutor(max_workers=min(len(years_range), 2)) as executor:
         yearly_results = list(executor.map(fetch_single_year, years_range))
+
+    if len(failed_years) == len(years_range):
+        if any(isinstance(e, TempusBlocked) for e in failed_years.values()):
+            return {"error": BLOCKED_MESSAGE, "blocked": True}
+        return {"error": "Could not fetch progression data from Tempus."}
 
     event_regex = re.compile(r'^(\d+)m\s+(Freestyle|Backstroke|Breaststroke|Butterfly|Medley)$')
     display_order = ["Freestyle", "Backstroke", "Breaststroke", "Butterfly", "Individual Medley"]
@@ -364,41 +325,50 @@ def fetch_swimmer_evolution(swimmer_id, start_year=None, end_year=None):
         "swimmer_id": actual_id,
         "club_name": club_name,
         "years": years_range,
-        "history": history
+        "history": history,
+        "missing_years": sorted(failed_years)
     }
 
+def _log_bad_search_response(resp, attempt):
+    import logging
+    logging.getLogger("tempus").warning(
+        "Tempus search POST -> %s (attempt %d) retry-after=%s server=%s body=%r",
+        resp.status_code, attempt + 1, resp.headers.get("Retry-After"),
+        resp.headers.get("Server"), (resp.text or "")[:200])
+
+
 class SwimmerSearchEngine:
+    SEARCH_URL = f"{BASE_URL}/swimmers"
+
     def __init__(self):
         self.lock = threading.Lock()
         self.headers = {
-            'User-Agent': BROWSER_HEADERS['User-Agent'],
-            'Accept-Language': BROWSER_HEADERS['Accept-Language'],
             'X-Inertia': 'true',
             'Content-Type': 'application/json',
             'Accept': 'application/json',
-            'Origin': 'https://www.tempusopen.se',
-            'Referer': 'https://www.tempusopen.se/swimmers',
+            'Origin': BASE_URL,
+            'Referer': f"{BASE_URL}/swimmers",
         }
         self.cache = {}
-        self.session = None
-        self._init_session()
+        self.ready = False   # session is set up lazily on the first search, not at import time
 
-    def _init_session(self):
+    def _init_session(self, force=False):
+        """Fetch the swimmers page for cookies, CSRF token and Inertia version. Raises TempusError."""
         with self.lock:
-            try:
-                s = requests.Session()
-                r0 = s.get('https://www.tempusopen.se/swimmers', headers=BROWSER_HEADERS, timeout=8)
-                data = _extract_inertia_data(r0.text)
-                if data:
-                    self.headers['X-Inertia-Version'] = data.get('version', '')
-                csrf = s.cookies.get('XSRF-TOKEN')
-                if csrf:
-                    self.headers['X-XSRF-TOKEN'] = unquote(csrf)
-                self.session = s
-            except Exception:
-                pass
+            if self.ready and not force:
+                return
+            resp = tempus_request('GET', self.SEARCH_URL, timeout=8, refresh=force)
+            resp.raise_for_status()
+            data = extract_inertia_data(resp.text)
+            if data:
+                self.headers['X-Inertia-Version'] = data.get('version', '')
+            csrf = get_session().cookies.get('XSRF-TOKEN')
+            if csrf:
+                self.headers['X-XSRF-TOKEN'] = unquote(csrf)
+            self.ready = True
 
     def _query_tempus(self, first_name='', last_name=''):
+        """Search Tempus. Returns a list; raises TempusBlocked / TempusError if Tempus keeps refusing."""
         payload = {
             'first_name': first_name.strip(),
             'last_name': last_name.strip(),
@@ -407,27 +377,37 @@ class SwimmerSearchEngine:
             'class': '',
             'status': ''
         }
-        for attempt in range(2):
+        last_error = TempusError("Search failed")
+        for attempt in range(3):
+            if attempt:
+                time.sleep(1.0 * attempt + 0.3)
             try:
-                if not self.session:
-                    self._init_session()
-                r = self.session.post('https://www.tempusopen.se/swimmers', headers=self.headers, json=payload, timeout=8)
-                if r.status_code in (403, 409, 419):
-                    self._init_session()
-                    continue
-                if r.status_code == 200:
-                    data = r.json()
-                    swimmers = data.get('props', {}).get('swimmers', {}).get('data', [])
-                    return [{
-                        'id': str(s.get('id')),
-                        'name': f"{s.get('first_name', '')} {s.get('last_name', '')}".strip(),
-                        'birth_year': s.get('birth_year') or '',
-                        'club': s.get('swim_clubs_label') or '',
-                        'gender': s.get('class_name') or ''
-                    } for s in swimmers]
-            except Exception:
-                pass
-        return []
+                self._init_session()
+                r = tempus_request('POST', self.SEARCH_URL, headers=self.headers, json=payload,
+                                   timeout=8, retries=False)
+            except TempusError as e:
+                last_error = e
+                self.ready = False
+                continue
+            if r.status_code == 200:
+                data = r.json()
+                swimmers = data.get('props', {}).get('swimmers', {}).get('data', [])
+                return [{
+                    'id': str(s.get('id')),
+                    'name': f"{s.get('first_name', '')} {s.get('last_name', '')}".strip(),
+                    'birth_year': s.get('birth_year') or '',
+                    'club': s.get('swim_clubs_label') or '',
+                    'gender': s.get('class_name') or ''
+                } for s in swimmers]
+            _log_bad_search_response(r, attempt)
+            if r.status_code in (403, 409, 419, 429) or r.status_code >= 500:
+                last_error = TempusBlocked(r.status_code) if r.status_code in (403, 429) \
+                    else TempusError(f"HTTP {r.status_code}")
+                self.ready = False   # fresh cookies / CSRF token / Inertia version next attempt
+                continue
+            last_error = TempusError(f"HTTP {r.status_code}")
+            break
+        raise last_error
 
     def normalize_query(self, q):
         if not q:
@@ -481,6 +461,14 @@ class SwimmerSearchEngine:
         parts = q.split()
         results = []
         seen = set()
+        errors = []
+
+        def run_query(**kwargs):
+            try:
+                return self._query_tempus(**kwargs)
+            except TempusError as e:
+                errors.append(e)
+                return []
 
         def add_results(raw_list):
             for s in raw_list:
@@ -490,43 +478,47 @@ class SwimmerSearchEngine:
 
         if len(parts) == 1:
             with ThreadPoolExecutor(max_workers=2) as ex:
-                f1 = ex.submit(self._query_tempus, first_name=parts[0], last_name='')
-                f2 = ex.submit(self._query_tempus, first_name='', last_name=parts[0])
+                f1 = ex.submit(run_query, first_name=parts[0], last_name='')
+                f2 = ex.submit(run_query, first_name='', last_name=parts[0])
                 add_results(f1.result())
                 add_results(f2.result())
 
             # If no results found, try common Swedish vowel variations (e.g. Sjostrom -> Sjöström)
             if not results:
                 for cand in self._get_diacritic_variants(parts[0]):
-                    add_results(self._query_tempus(first_name='', last_name=cand))
+                    add_results(run_query(first_name='', last_name=cand))
                     if not results:
-                        add_results(self._query_tempus(first_name=cand, last_name=''))
+                        add_results(run_query(first_name=cand, last_name=''))
                     if results:
                         break
         else:
             # 1. Standard: first word as first name, remaining as last name
-            add_results(self._query_tempus(first_name=parts[0], last_name=' '.join(parts[1:])))
+            add_results(run_query(first_name=parts[0], last_name=' '.join(parts[1:])))
 
             # 2. Multi-word first name or middle name handling
             if len(results) < 3 and len(parts) > 2:
-                add_results(self._query_tempus(first_name=' '.join(parts[:-1]), last_name=parts[-1]))
+                add_results(run_query(first_name=' '.join(parts[:-1]), last_name=parts[-1]))
                 if not results:
-                    add_results(self._query_tempus(first_name=parts[0], last_name=parts[-1]))
+                    add_results(run_query(first_name=parts[0], last_name=parts[-1]))
 
             # 3. Inverted order (Lastname Firstname)
             if not results:
-                add_results(self._query_tempus(first_name=parts[-1], last_name=' '.join(parts[:-1])))
+                add_results(run_query(first_name=parts[-1], last_name=' '.join(parts[:-1])))
             if not results:
-                add_results(self._query_tempus(first_name=' '.join(parts[1:]), last_name=parts[0]))
+                add_results(run_query(first_name=' '.join(parts[1:]), last_name=parts[0]))
             if not results and len(parts) > 2:
-                add_results(self._query_tempus(first_name=parts[-1], last_name=parts[0]))
+                add_results(run_query(first_name=parts[-1], last_name=parts[0]))
 
             # 4. Fallback with Swedish diacritics on last name
             if not results:
                 for v in self._get_diacritic_variants(parts[-1]):
-                    add_results(self._query_tempus(first_name=parts[0], last_name=v))
+                    add_results(run_query(first_name=parts[0], last_name=v))
                     if results:
                         break
+
+        if not results and errors:
+            # Never turn "Tempus is blocking us" into "no swimmers found"
+            raise next((e for e in errors if isinstance(e, TempusBlocked)), errors[0])
 
         res = results[:8]
         # Only cache positive results so temporary network errors are never permanently cached
