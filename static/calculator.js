@@ -44,7 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
         Array.from(years).sort((a, b) => b - a).forEach(y => {
             const o = document.createElement('option');
             o.value = String(y);
-            o.textContent = String(y);
+            o.textContent = AP.yearLabel(y);
             yearEl.appendChild(o);
         });
         yearEl.value = prev && years.has(Number(prev)) ? prev : String(now);
@@ -67,7 +67,9 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const usedNote = found.year !== Number(yearEl.value) ? ` (closest available table: ${found.year})` : '';
-        setInfo(`Base time (1000 pts): ${AP.formatTime(found.base)} \u00b7 ${courseEl.value} ${found.year}${usedNote}`, false);
+        const retroNote = AP.isHistorical(found.year)
+            ? ' \u00b7 historical table, calculated with today\'s formula' : '';
+        setInfo(`Base time (1000 pts): ${AP.formatTime(found.base)} \u00b7 ${courseEl.value} ${found.year}${usedNote}${retroNote}`, false);
 
         if (lastEdited === 'time') {
             const secs = AP.parseTime(timeEl.value);

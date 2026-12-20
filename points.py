@@ -117,14 +117,19 @@ def lookup_base_time(year, course, gender, distance, category):
     """Return (base_seconds, table_year_used) or (None, None).
 
     Uses the requested year if present, otherwise the nearest earlier table,
-    otherwise the nearest later one that has the event.
+    otherwise the nearest later one that has the event. Tables listed under
+    "historical" (e.g. the first table from 2004) are only used when that exact
+    year is requested, never as a fallback for other years.
     """
-    tables = load_base_times().get("tables", {})
+    data = load_base_times()
+    tables = data.get("tables", {})
+    historical = set(data.get("historical", {}))
     key = event_key(distance, category)
-    years = sorted(int(y) for y in tables)
+    years = sorted(int(y) for y in tables if y not in historical)
     earlier = [y for y in years if y <= year][::-1]
     later = [y for y in years if y > year]
-    for y in earlier + later:
+    exact = [year] if str(year) in tables else []
+    for y in exact + earlier + later:
         base = ((tables.get(str(y), {}).get(course, {}) or {}).get(gender, {}) or {}).get(key)
         if base:
             return float(base), y

@@ -27,7 +27,7 @@
         }
     };
 
-    let baseTimes = { tables: {} };
+    let baseTimes = { tables: {}, historical: {} };
     let loadPromise = null;
 
     function loadBaseTimes() {
@@ -79,12 +79,24 @@
         return h / 100;
     }
 
-    /** Returns { base, year } or null. Nearest earlier table first, then later. */
+    function isHistorical(year) {
+        return !!(baseTimes.historical && baseTimes.historical[String(year)]);
+    }
+
+    /** Label for a base year in dropdowns, e.g. "2004 (first table)" or just "2026". */
+    function yearLabel(year) {
+        const h = baseTimes.historical && baseTimes.historical[String(year)];
+        return (h && h.label) || String(year);
+    }
+
+    /** Returns { base, year } or null. Nearest earlier table first, then later.
+     *  Historical tables (e.g. 2004) are only used when that exact year is asked for. */
     function lookupBase(year, course, gender, distance, category) {
         const tables = baseTimes.tables || {};
         const key = `${distance} ${category}`;
-        const years = Object.keys(tables).map(Number).sort((a, b) => a - b);
-        const order = years.filter(y => y <= year).reverse().concat(years.filter(y => y > year));
+        const years = Object.keys(tables).filter(y => !isHistorical(y)).map(Number).sort((a, b) => a - b);
+        const exact = tables[String(year)] ? [year] : [];
+        const order = exact.concat(years.filter(y => y <= year).reverse(), years.filter(y => y > year));
         for (const y of order) {
             const t = tables[String(y)];
             const base = t && t[course] && t[course][gender] && t[course][gender][key];
@@ -100,6 +112,6 @@
     window.AquaPoints = {
         STROKES, SHORT_NAMES, DISTANCES,
         loadBaseTimes, parseTime, formatTime, pointsFromTime, timeFromPoints,
-        lookupBase, availableYears
+        lookupBase, availableYears, isHistorical, yearLabel
     };
 })();
