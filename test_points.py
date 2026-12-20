@@ -76,6 +76,24 @@ class PointsTests(unittest.TestCase):
         base, used = p.lookup_base_time(year, "SCM", "M", 100, "Backstroke")
         self.assertEqual((base, used), (48.33, 2025))
 
+    def test_2004_table_is_complete_and_historical(self):
+        data = p.load_base_times()
+        self.assertIn("2004", data["historical"])
+        for course, n in (("LCM", 17), ("SCM", 18)):
+            for gender in ("M", "F"):
+                self.assertEqual(len(data["tables"]["2004"][course][gender]), n, f"{course} {gender}")
+        self.assertEqual(data["tables"]["2004"]["LCM"]["M"]["100 Freestyle"], 48.30)
+        self.assertEqual(data["tables"]["2004"]["SCM"]["F"]["1500 Freestyle"], 956.32)   # 15:56.32
+        self.assertEqual(data["tables"]["2004"]["LCM"]["F"]["100 Backstroke"], 60.29)    # 1:00.29
+
+    def test_2004_only_used_when_asked_for_explicitly(self):
+        # exact year -> 2004 table
+        self.assertEqual(p.lookup_base_time(2004, "LCM", "M", 100, "Freestyle"), (48.30, 2004))
+        # years without a table must NOT fall back to 2004 (nearest regular table is used instead)
+        for year in (2003, 2010, 2020, 2024):
+            _, used = p.lookup_base_time(year, "LCM", "M", 100, "Freestyle")
+            self.assertEqual(used, 2025, year)
+
     def test_scm_table_year(self):
         self.assertEqual(p.table_year("SCM", 2026, 1), 2025)
         self.assertEqual(p.table_year("SCM", 2026, 10), 2026)

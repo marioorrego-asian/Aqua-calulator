@@ -84,6 +84,8 @@ The page has a World Aquatics points calculator (`P = floor(1000 * (B / T)^3)`):
 - **Hypothetical times** on a swimmer's stroke cards: `+` opens a time field (gender and stroke are locked to the swimmer), `−` removes it, **Clear all** resets everything. A hypothetical time replaces the actual best for that stroke when totals are calculated.
 - Swims where Tempus reports 0 points (e.g. relay lead-off legs) are recalculated locally when the gender and base time are known.
 
+The base-year list also has **2004 (first table)**, the earliest FINA points base times found, just for fun: it shows what a time (or a points value) would have been worth then. It is calculated with today's formula, is only used when you pick 2004 in the calculator, and is never used as a fallback for other years. It lives in `data/base_times.json` under `historical`; the source text is `data/historical/2004_base_times.txt` (relays are not imported) and `tools/import_ini_base_times.py` converts such a file.
+
 Base times live in `data/base_times.json` (`tables → year → LCM/SCM → M/F → "100 Butterfly"`). SCM tables are named after their start year (valid 1 Sep – 31 Aug), LCM tables are calendar years. Once a year, import the new official PDF (from <https://www.worldaquatics.com/swimming/points>):
 
 ```bash

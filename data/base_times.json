@@ -4,6 +4,90 @@
     "note": "SCM tables are named after the start year (valid 1 Sep - 31 Aug). LCM = calendar year. Update once a year with tools/import_base_times.py."
   },
   "tables": {
+    "2004": {
+      "LCM": {
+        "M": {
+          "50 Freestyle": 21.88,
+          "100 Freestyle": 48.3,
+          "200 Freestyle": 105.94,
+          "400 Freestyle": 224.3,
+          "800 Freestyle": 468.51,
+          "1500 Freestyle": 888.88,
+          "50 Backstroke": 25.14,
+          "100 Backstroke": 53.93,
+          "200 Backstroke": 116.69,
+          "50 Breaststroke": 27.51,
+          "100 Breaststroke": 60.16,
+          "200 Breaststroke": 130.24,
+          "50 Butterfly": 23.54,
+          "100 Butterfly": 51.73,
+          "200 Butterfly": 115.14,
+          "200 Individual Medley": 118.75,
+          "400 Individual Medley": 252.18
+        },
+        "F": {
+          "50 Freestyle": 24.61,
+          "100 Freestyle": 54.01,
+          "200 Freestyle": 117.31,
+          "400 Freestyle": 245.64,
+          "800 Freestyle": 501.84,
+          "1500 Freestyle": 964.14,
+          "50 Backstroke": 28.5,
+          "100 Backstroke": 60.29,
+          "200 Backstroke": 128.4,
+          "50 Breaststroke": 31.06,
+          "100 Breaststroke": 67.02,
+          "200 Breaststroke": 143.85,
+          "50 Butterfly": 26.23,
+          "100 Butterfly": 57.65,
+          "200 Butterfly": 126.61,
+          "200 Individual Medley": 131.44,
+          "400 Individual Medley": 275.82
+        }
+      },
+      "SCM": {
+        "M": {
+          "50 Freestyle": 21.28,
+          "100 Freestyle": 46.79,
+          "200 Freestyle": 103.28,
+          "400 Freestyle": 219.14,
+          "800 Freestyle": 459.12,
+          "1500 Freestyle": 872.41,
+          "50 Backstroke": 23.73,
+          "100 Backstroke": 51.14,
+          "200 Backstroke": 111.94,
+          "50 Breaststroke": 26.71,
+          "100 Breaststroke": 58.2,
+          "200 Breaststroke": 126.24,
+          "50 Butterfly": 22.95,
+          "100 Butterfly": 50.54,
+          "200 Butterfly": 112.45,
+          "200 Individual Medley": 115.21000000000001,
+          "400 Individual Medley": 244.79,
+          "100 Individual Medley": 53.31
+        },
+        "F": {
+          "50 Freestyle": 24.19,
+          "100 Freestyle": 52.8,
+          "200 Freestyle": 115.02000000000001,
+          "400 Freestyle": 241.27,
+          "800 Freestyle": 496.49,
+          "1500 Freestyle": 956.32,
+          "50 Backstroke": 27.24,
+          "100 Backstroke": 58.28,
+          "200 Backstroke": 124.89,
+          "50 Breaststroke": 30.27,
+          "100 Breaststroke": 65.44,
+          "200 Breaststroke": 140.32,
+          "50 Butterfly": 26.0,
+          "100 Butterfly": 57.15,
+          "200 Butterfly": 125.57,
+          "200 Individual Medley": 128.8,
+          "400 Individual Medley": 271.34,
+          "100 Individual Medley": 60.2
+        }
+      }
+    },
     "2025": {
       "SCM": {
         "M": {
@@ -171,6 +255,11 @@
           "400 Individual Medley": 255.48
         }
       }
+    }
+  },
+  "historical": {
+    "2004": {
+      "label": "2004 (first table)"
     }
   }
 }
